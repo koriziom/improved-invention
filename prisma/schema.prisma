@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/**
+ * Notes
+ * - We keep dates as String (YYYY-MM-DD) to match your app today.
+ * - Added referential actions on relations (cascade/set null).
+ * - Added useful indexes for the queries your app runs.
+ */
+
+model Employee {
+  id          String   @id @default(cuid())
+  /// Human-editable reference code for easier lookup
+  referenceId String?  @unique
+  type        String
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  homeAddress String
+  postcode    String?
+  lat         Float?
+  lng         Float?
+  startDate   String
+  endDate     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobRoleId   String?
+  jobRole     JobRole? @relation(fields: [jobRoleId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+
+  versions    WorkingPatternVersion[]
+
+  @@index([type, startDate, endDate])
+  @@index([lastName, firstName])
+  @@index([jobRoleId])
+}
+
+model JobRole {
+  id    String     @id @default(cuid())
+  name  String     @unique
+  users Employee[]
+}
+
+model VisitType {
+  id                     String        @id @default(cuid())
+  name                   String        @unique
+  color                  String?
+  /// Defaults used when creating client visits
+  defaultEarliestStart   String?
+  defaultLatestEnd       String?
+  defaultDurationMinutes Int?
+  visits                 ClientVisit[]
+
+  @@index([name])
+}
+
+model WorkingPatternVersion {
+  id         String   @id @default(cuid())
+  validFrom  String
+  validTo    String
+  pattern    Json
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+  @@index([employeeId, validFrom, validTo])
+}
+
+model PatternTemplate {
+  id      String @id @default(cuid())
+  name    String
+  pattern Json
+
+  @@index([name])
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  /// Human-editable reference code for easier lookup
+  referenceId String?  @unique
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  homeAddress String
+  postcode    String?
+  lat         Float?
+  lng         Float?
+  startDate   String
+  endDate     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  visits      ClientVisit[]
+
+  @@index([startDate, endDate])
+  @@index([lastName, firstName])
+}
+
+model ClientVisit {
+  id               String    @id @default(cuid())
+
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+  visitTypeId      String
+  visitType        VisitType @relation(fields: [visitTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  // Window & duration
+  windowStart      String
+  windowEnd        String
+  durationMinutes  Int
+
+  // Reinterpreted: repeat every N weeks (1 = weekly, 2 = every 2 weeks, …)
+  repeatEveryWeeks Int       @default(1)
+
+  // Days of week this visit applies (0=Sun..6=Sat)
+  daysOfWeek       Json      @default("[]")
+
+  // Active range of this definition
+  validFrom        String    @default("0001-01-01")
+  validTo          String?
+
+  // Legacy (kept for compatibility; no longer used for logic)
+  archivedAt       String?
+
+  // NEW: Anchor used to compute week-cycling (UTC); defaults to validFrom
+  repeatAnchor     String    @default("0001-01-01")
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Helpful indexes
+  @@index([clientId, validFrom, validTo])
+  @@index([visitTypeId])
+  @@index([archivedAt, validFrom, validTo])  // speeds range scans that exclude archived
+  @@index([clientId, archivedAt])            // speeds per-client active queries
+}
+
+model UserPreference {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  wallShowCarers  Boolean  @default(true)
+  wallShowStaff   Boolean  @default(true)
+  wallShowClients Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([email])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email])
+}

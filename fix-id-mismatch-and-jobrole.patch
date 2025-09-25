@@ -1,0 +1,109 @@
+--- a/lib/schemas.ts
++++ b/lib/schemas.ts
+@@ -37,7 +37,12 @@
+ 
+ 
+ // ---------------- Common helpers ----------------
+-const uuid = z.string().uuid("Invalid id");
++const idLike = z.string().refine(v => {
++  if (typeof v !== "string") return false;
++  const idLikeRe = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$/u;
++  const cuidRe = /^c[\da-z]{24,}$/iu; // Prisma cuid()
++  return idLikeRe.test(v) || cuidRe.test(v);
++}, "Invalid id");
+ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Invalid date");
+ const hhmm = z.string().regex(/^\d{2}:\d{2}$/u, "Invalid time");
+ 
+@@ -50,7 +55,7 @@
+ // ---------------- Employees ----------------
+ export const EmployeeUpsert = z
+   .object({
+-    id: z.string().uuid().optional(),
++    id: z.string().idLike().optional(),
+     referenceId: z.string().optional(),
+     type: z.enum(["staff", "carer"]),
+     firstName: z.string().min(1),
+@@ -60,14 +65,14 @@
+     homeAddress: AddressValue,            // string or object
+     startDate: isoDate,
+     endDate: isoDate.optional().nullable(),
+-    jobRoleId: z.preprocess(v => (v === "" ? undefined : v), uuid.optional().nullable()),
++    jobRoleId: z.preprocess(v => (v === "" ? undefined : v), idLike.optional().nullable()),
+   })
+   .passthrough(); // 👈 allow extra keys quietly
+ 
+ // ---------------- Clients ----------------
+ export const ClientUpsert = z
+   .object({
+-    id: z.string().uuid().optional(),
++    id: z.string().idLike().optional(),
+     referenceId: z.string().optional(),
+     firstName: z.string().min(1),
+     lastName: z.string().min(1),
+@@ -83,7 +88,7 @@
+ // ---------------- Client Visits ----------------
+ export const ClientVisitCreate = z
+   .object({
+-    visitTypeId: uuid,
++    visitTypeId: idLike,
+     windowStart: hhmm.optional(),
+     windowEnd: hhmm.optional(),
+     durationMinutes: z.number().int().min(1).max(24 * 60).optional(),
+@@ -94,8 +99,8 @@
+ 
+ export const ClientVisitUpdate = z
+   .object({
+-    id: uuid,
+-    visitTypeId: uuid.optional(),
++    id: idLike,
++    visitTypeId: idLike.optional(),
+     windowStart: hhmm.optional(),
+     windowEnd: hhmm.optional(),
+     durationMinutes: z.number().int().min(1).max(24 * 60).optional(),
+@@ -108,7 +113,7 @@
+ // ---------------- Visit type / Job role ----------------
+ export const VisitTypeUpsert = z
+   .object({
+-    id: uuid.optional(),
++    id: idLike.optional(),
+     name: z.string().min(1),
+     color: z.string().optional().nullable(),
+     defaultEarliestStart: hhmm.optional().nullable(),
+@@ -119,7 +124,7 @@
+ 
+ export const JobRoleUpsert = z
+   .object({
+-    id: uuid.optional(),
++    id: idLike.optional(),
+     name: z.string().min(1),
+   })
+   .strict();
+--- a/components/employee/EmployeeEditor.tsx
++++ b/components/employee/EmployeeEditor.tsx
+@@ -77,7 +77,7 @@
+   const sanitizedInitial: any = {
+     ...initial,
+     type: initial?.type ?? "staff",
+-    jobRoleId: isUuid(initial?.jobRoleId) ? initial.jobRoleId : undefined,
++    jobRoleId: typeof initial?.jobRoleId === "string" ? initial.jobRoleId : undefined,
+   };
+ 
+   const [form, setForm] = useState<any>({ ...sanitizedInitial });
+@@ -155,7 +155,7 @@
+         homeAddress: addrPayload,
+         startDate: form.startDate,
+         endDate: form.endDate || null,
+-        jobRoleId: isUuid(form.jobRoleId) ? form.jobRoleId : undefined,
++        jobRoleId: typeof form.jobRoleId === "string" && form.jobRoleId ? form.jobRoleId : undefined,
+       };
+ 
+       const res = await fetch("/api/employees", {
+@@ -252,7 +252,7 @@
+ 
+               <SelectField
+                 label="Job role"
+-                value={isUuid(form.jobRoleId) ? (form.jobRoleId as string) : ""}
++                value={typeof form.jobRoleId === "string" ? (form.jobRoleId as string) : ""}
+                 onChange={(v) => update("jobRoleId", v || undefined)}
+                 options={[{ value: "", label: "—" }, ...jobRoles.map((r) => ({ value: r.id, label: r.name }))]}
+               />

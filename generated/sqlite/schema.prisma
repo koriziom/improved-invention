@@ -1,0 +1,119 @@
+generator sqlite_client {
+  provider = "prisma-client-js"
+  output   = "../generated/sqlite"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./prisma/dev.db"
+}
+
+model Employee {
+  id          String   @id @default(cuid())
+  /// Human-editable reference code for easier lookup
+  referenceId String?  @unique
+  type        String
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  homeAddress String
+  postcode    String?
+  lat         Float?
+  lng         Float?
+  startDate   String
+  endDate     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobRoleId String?
+  jobRole   JobRole? @relation(fields: [jobRoleId], references: [id])
+
+  versions WorkingPatternVersion[]
+}
+
+model JobRole {
+  id    String     @id @default(cuid())
+  name  String     @unique
+  users Employee[]
+}
+
+model VisitType {
+  id                     String        @id @default(cuid())
+  name                   String        @unique
+  color                  String?
+  /// Defaults used when creating client visits
+  defaultEarliestStart   String?
+  defaultLatestEnd       String?
+  defaultDurationMinutes Int?
+  visits                 ClientVisit[]
+}
+
+model WorkingPatternVersion {
+  id         String   @id @default(cuid())
+  validFrom  String
+  validTo    String
+  pattern    Json
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+}
+
+model PatternTemplate {
+  id      String @id @default(cuid())
+  name    String
+  pattern Json
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  /// Human-editable reference code for easier lookup
+  referenceId String?  @unique
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  homeAddress String
+  postcode    String?
+  lat         Float?
+  lng         Float?
+  startDate   String
+  endDate     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  visits ClientVisit[]
+}
+
+model ClientVisit {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id])
+  visitTypeId      String
+  visitType        VisitType @relation(fields: [visitTypeId], references: [id])
+  windowStart      String // HH:MM (earliest start)
+  windowEnd        String // HH:MM (latest end)
+  durationMinutes  Int
+  frequencyPerWeek Int
+  daysOfWeek       Json // number[] of 0..6 (0=Sun)
+  archivedAt       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model UserPreference {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  wallShowCarers  Boolean  @default(true)
+  wallShowStaff   Boolean  @default(true)
+  wallShowClients Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
